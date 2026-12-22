@@ -121,6 +121,36 @@
         }
       }
     },
+    "Delete %@?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare %@?"
+          }
+        }
+      }
+    },
+    "Delete…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina…"
+          }
+        }
+      }
+    },
+    "The secret will be permanently removed and AuthMate will no longer generate codes for this account. Make sure you have another way to sign in.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il segreto verrà rimosso definitivamente e AuthMate non genererà più codici per questo account. Assicurati di avere un altro modo per accedere."
+          }
+        }
+      }
+    },
     "Do you want to quit AuthMate?": {
       "localizations": {
         "it": {

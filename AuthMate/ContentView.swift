@@ -127,14 +127,10 @@ struct ContentView: View {
                         ForEach(filteredAccounts) { account in
                             AccountRowView(account: account)
                                 .contextMenu {
-                                    Button {
-                                        if let index = store.accounts.firstIndex(where: { $0.id == account.id }) {
-                                            withAnimation {
-                                                store.delete(at: IndexSet(integer: index))
-                                            }
-                                        }
+                                    Button(role: .destructive) {
+                                        confirmDelete(account)
                                     } label: {
-                                        Label("Delete", systemImage: "trash")
+                                        Label("Delete…", systemImage: "trash")
                                     }
                                 }
                         }
@@ -152,6 +148,28 @@ struct ContentView: View {
         }
         .popover(isPresented: $showingAddAccount) {
             AddAccountView()
+        }
+    }
+
+    /// Deleting also removes the secret from the Keychain, so it can't be undone.
+    private func confirmDelete(_ account: OTPAccount) {
+        var label = account.name
+        if let issuer = account.issuer, !issuer.isEmpty { label = "\(issuer) (\(account.name))" }
+
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Delete \(label)?")
+        alert.informativeText = String(localized: "The secret will be permanently removed and AuthMate will no longer generate codes for this account. Make sure you have another way to sign in.")
+        alert.alertStyle = .warning
+        let deleteButton = alert.addButton(withTitle: String(localized: "Delete"))
+        deleteButton.hasDestructiveAction = true
+        deleteButton.keyEquivalent = ""  // Return must not delete by accident
+        let cancelButton = alert.addButton(withTitle: String(localized: "Cancel"))
+        cancelButton.keyEquivalent = "\u{1b}"
+
+        guard alert.runModal() == .alertFirstButtonReturn,
+              let index = store.accounts.firstIndex(where: { $0.id == account.id }) else { return }
+        withAnimation {
+            store.delete(at: IndexSet(integer: index))
         }
     }
 
