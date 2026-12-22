@@ -23,17 +23,17 @@ struct ContentView: View {
                     .fontWeight(.semibold)
                     .foregroundColor(.primary)
 
-                Spacer()
+                Spacer(minLength: 12)
 
                 if !store.accounts.isEmpty {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 5) {
                         Image(systemName: "magnifyingglass")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundColor(.secondary)
                         TextField("Search", text: $searchText)
                             .textFieldStyle(.plain)
-                            .font(.system(size: 12))
-                            .frame(width: 90)
+                            .font(.system(size: 13))
+                            .frame(maxWidth: .infinity)
                             .focused($searchFocused)
                             .onKeyPress(.escape) {
                                 searchText = ""
@@ -52,38 +52,40 @@ struct ContentView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 5)
-                    .background(Color.primary.opacity(0.07))
-                    .clipShape(Capsule())
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: 140, minHeight: 28)
+                    .glassEffect(.regular, in: .capsule)
                 }
 
-                HStack(spacing: 10) {
-                    Button(action: {
-                        showingAddAccount = true
-                    }) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(.primary)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(7)
-                    .background(Color.primary.opacity(0.1))
-                    .clipShape(Circle())
-                    .help("Add account")
+                // One container so the glass shapes blend like system controls
+                GlassEffectContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        Button(action: {
+                            showingAddAccount = true
+                        }) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundColor(.primary)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .help("Add account")
 
-                    Button(action: {
-                        confirmQuit()
-                    }) {
-                        Image(systemName: "power")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(.secondary)
+                        Button(action: {
+                            confirmQuit()
+                        }) {
+                            Image(systemName: "power")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundColor(.secondary)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .help("Quit")
                     }
-                    .buttonStyle(.plain)
-                    .padding(7)
-                    .background(Color.primary.opacity(0.07))
-                    .clipShape(Circle())
-                    .help("Quit")
                 }
             }
             .padding(.horizontal, 16)

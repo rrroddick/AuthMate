@@ -9,6 +9,14 @@ struct AccountRowView: View {
     @State private var progress: Double = 1.0
     @State private var showCopied: Bool = false
     @State private var lastCounter: UInt64 = 0
+    @State private var isHovered: Bool = false
+    @State private var pulse: Bool = false
+
+    /// Deep red that still reads on every pastel (plain `.red` washes out on pink/peach)
+    private static let expiringColor = Color(red: 0.78, green: 0.08, blue: 0.16)
+
+    private var isExpiring: Bool { timeRemaining <= 5 }
+    private var accent: Color { CardColorModel.accent(for: account.colorIndex) }
     
     let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     
@@ -20,16 +28,30 @@ struct AccountRowView: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            // Icon
+            // Glossy orb in the vivid version of the card's pastel
             ZStack {
                 Circle()
-                    .fill(Color.white.opacity(0.2))
-                    .frame(width: 44, height: 44)
+                    .fill(
+                        RadialGradient(
+                            colors: [CardColorModel.accentHighlight(for: account.colorIndex), accent],
+                            center: UnitPoint(x: 0.35, y: 0.3),
+                            startRadius: 2,
+                            endRadius: 30
+                        )
+                    )
+                // Specular highlight
+                Ellipse()
+                    .fill(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 28, height: 15)
+                    .offset(y: -11)
                 Text(String((account.issuer ?? account.name).prefix(1)).uppercased())
                     .font(.title2)
                     .fontWeight(.bold)
                     .foregroundColor(.white)
+                    .shadow(color: .black.opacity(0.18), radius: 1, x: 0, y: 1)
             }
+            .frame(width: 44, height: 44)
+            .shadow(color: accent.opacity(0.45), radius: 6, x: 0, y: 3)
             .offset(y: -8)
             
             VStack(alignment: .leading, spacing: 8) {
@@ -43,8 +65,8 @@ struct AccountRowView: View {
                             .foregroundColor(.white)
                             .lineLimit(1)
                         Text(account.name)
-                            .font(.caption)
-                            .foregroundColor(.white.opacity(0.9))
+                            .font(.caption.weight(.medium))
+                            .foregroundColor(.white.opacity(0.95))
                             .lineLimit(1)
                     } else {
                         Text(account.name)
@@ -61,34 +83,82 @@ struct AccountRowView: View {
                         .font(.system(size: 26, weight: .bold, design: .rounded))
                         .kerning(1.5)
                         .foregroundColor(.white)
+                        .contentTransition(.numericText())
+                        // Slight fade in the last seconds: "this code is about to change"
+                        .opacity(isExpiring ? 0.85 : 1)
+                        .animation(.easeInOut(duration: 0.4), value: isExpiring)
                     
                     Spacer()
                     
                     HStack(spacing: 6) {
-                        CircularProgressView(progress: progress, color: timeRemaining <= 5 ? .red : .white)
+                        CircularProgressView(progress: progress, color: isExpiring ? Self.expiringColor : accent)
                             .frame(width: 14, height: 14)
+                            .scaleEffect(isExpiring && pulse ? 1.2 : 1)
+                            .animation(.easeInOut(duration: 0.45), value: pulse)
                         Text("\(Int(timeRemaining))s")
                             .font(.system(.caption2, design: .rounded).bold())
-                            .foregroundColor(timeRemaining <= 5 ? .red : .white.opacity(0.9))
+                            .foregroundColor(isExpiring ? Self.expiringColor : .white.opacity(0.9))
                             .monospacedDigit()
                     }
                 }
             }
+            // Soft drop shadow under the white text: lifts it off the pastel fill
+            // without changing the card colours.
+            .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 16)
         .background(
             RoundedRectangle(cornerRadius: 20)
                 .fill(CardColorModel.color(for: account.colorIndex))
+                // Glass sheen: light from the top, fading out by mid-card
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20)
+                        .fill(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .white.opacity(0.30), location: 0),
+                                    .init(color: .white.opacity(0.0), location: 0.5),
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                )
+                // Specular rim, brighter on the top-left edge
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [.white.opacity(0.85), .white.opacity(0.2)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1
+                        )
+                )
         )
-        .shadow(color: .black.opacity(0.2), radius: 10, x: 0, y: 5)
+        .brightness(isHovered ? 0.03 : 0)
+        .shadow(color: .black.opacity(isHovered ? 0.26 : 0.2), radius: isHovered ? 13 : 10, x: 0, y: isHovered ? 7 : 5)
+        .scaleEffect(isHovered ? 1.015 : 1)
+        .animation(.easeOut(duration: 0.15), value: isHovered)
+        .onHover { isHovered = $0 }
         .onTapGesture {
             copyToClipboard()
         }
         .overlay {
             if showCopied {
-                Color.black.opacity(0.6)
-                    .cornerRadius(20)
+                // Frosted veil tinted with the card colour
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20)
+                            .fill(CardColorModel.color(for: account.colorIndex).opacity(0.45))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20)
+                            .fill(Color.black.opacity(0.12))
+                    )
                     .overlay {
                         HStack(spacing: 8) {
                             Image(systemName: "checkmark.circle.fill")
@@ -96,6 +166,7 @@ struct AccountRowView: View {
                         }
                         .font(.system(.headline, design: .rounded))
                         .foregroundColor(.white)
+                        .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
                     }
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
@@ -114,6 +185,7 @@ struct AccountRowView: View {
         let counter = UInt64(now / interval)
         timeRemaining = interval - now.truncatingRemainder(dividingBy: interval)
         progress = timeRemaining / interval
+        pulse = isExpiring ? !pulse : false
 
         // Counter-based refresh: immune to timer jitter, App Nap, and popover reopen.
         // timeRemaining > 29 would miss rollovers on a delayed tick; counter change never does.
@@ -121,7 +193,12 @@ struct AccountRowView: View {
             lastCounter = counter
             if let secret = try? KeychainManager.getSecret(for: account.secretReference) {
                 if let newPin = try? TOTPGenerator.generatePIN(secret: secret) {
-                    pin = newPin
+                    // Animate only real rollovers, not the first fill from "------"
+                    if pin == "------" {
+                        pin = newPin
+                    } else {
+                        withAnimation(.snappy) { pin = newPin }
+                    }
                 } else {
                     pin = "ERR"
                 }

@@ -15,22 +15,44 @@ class AccountStore: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: defaultsKey) {
             if let decoded = try? JSONDecoder().decode([OTPAccount].self, from: data) {
                 accounts = decoded.sorted(by: Self.sortComparator)
-                reassignColors()
+                // First launch after colours became persistent: assign them once and save
+                if assignMissingColors() { saveAccounts() }
                 return
             }
         }
         accounts = []
     }
     
-    private func reassignColors() {
-        var lastIndex = -1
-        for i in 0..<accounts.count {
-            let newIndex = CardColorModel.randomIndex(avoiding: lastIndex)
-            accounts[i].colorIndex = newIndex
-            lastIndex = newIndex
+    /// Gives a colour to every account that doesn't have a valid one yet, then keeps it forever
+    /// (colours are persisted, so adding/removing accounts never recolours the others).
+    /// Each new colour is the least used so far, skipping the colours of the two neighbouring
+    /// cards; ties go to palette order. Returns true if anything changed.
+    @discardableResult
+    private func assignMissingColors() -> Bool {
+        let count = CardColorModel.pastelColors.count
+        let isValid = { (i: Int) in i >= 0 && i < count }
+        var usage = [Int](repeating: 0, count: count)
+        for account in accounts where isValid(account.colorIndex) {
+            usage[account.colorIndex] += 1
         }
+
+        var changed = false
+        for i in accounts.indices where !isValid(accounts[i].colorIndex) {
+            var neighbours = Set<Int>()
+            if i > 0 { neighbours.insert(accounts[i - 1].colorIndex) }
+            if i + 1 < accounts.count { neighbours.insert(accounts[i + 1].colorIndex) }
+
+            let candidates = (0..<count).filter { !neighbours.contains($0) }
+            let pool = candidates.isEmpty ? Array(0..<count) : candidates
+            let best = pool.min { usage[$0] != usage[$1] ? usage[$0] < usage[$1] : $0 < $1 }!
+
+            accounts[i].colorIndex = best
+            usage[best] += 1
+            changed = true
+        }
+        return changed
     }
-    
+
     nonisolated private static func sortComparator(_ a: OTPAccount, _ b: OTPAccount) -> Bool {
         let aKey = (a.issuer?.lowercased() ?? a.name.lowercased())
         let bKey = (b.issuer?.lowercased() ?? b.name.lowercased())
@@ -53,7 +75,7 @@ class AccountStore: ObservableObject {
         
         accounts.append(account)
         accounts.sort(by: Self.sortComparator)
-        reassignColors()
+        assignMissingColors()
         saveAccounts()
     }
     
@@ -121,7 +143,6 @@ class AccountStore: ObservableObject {
             KeychainManager.deleteSecret(for: account.secretReference)
         }
         accounts.remove(atOffsets: offsets)
-        reassignColors()
         saveAccounts()
     }
     

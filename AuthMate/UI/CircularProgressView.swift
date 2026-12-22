@@ -8,7 +8,7 @@ struct CircularProgressView: View {
         ZStack {
             Circle()
                 .stroke(
-                    color.opacity(0.3),
+                    color.opacity(0.45),
                     lineWidth: 4
                 )
             Circle()

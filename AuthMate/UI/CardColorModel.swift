@@ -1,34 +1,45 @@
 import SwiftUI
+import AppKit
 
 struct CardColorModel {
     static let pastelColors: [Color] = [
-        Color(red: 1.0,  green: 0.71, blue: 0.76),  // Rosa cipria
-        Color(red: 0.67, green: 0.84, blue: 1.0),   // Azzurro cielo
-        Color(red: 0.72, green: 0.93, blue: 0.78),  // Verde menta
-        Color(red: 1.0,  green: 0.85, blue: 0.60),  // Giallo pesca
-        Color(red: 0.80, green: 0.72, blue: 0.96),  // Lilla
-        Color(red: 0.65, green: 0.93, blue: 0.95),  // Turchese chiaro
+        Color(red: 0.98, green: 0.73, blue: 0.79),  // Rosa
         Color(red: 1.0,  green: 0.75, blue: 0.60),  // Albicocca
-        Color(red: 0.76, green: 0.88, blue: 0.70),  // Salvia
-        Color(red: 0.95, green: 0.70, blue: 0.90),  // Orchidea
-        Color(red: 0.60, green: 0.80, blue: 0.92),  // Blu fiordaliso
         Color(red: 1.0,  green: 0.93, blue: 0.60),  // Giallo limone
-        Color(red: 0.90, green: 0.78, blue: 0.65),  // Cammello chiaro
+        Color(red: 0.70, green: 0.84, blue: 0.59),  // Verde
+        Color(red: 0.59, green: 0.83, blue: 0.70),  // Menta
+        Color(red: 0.53, green: 0.79, blue: 0.81),  // Turchese
+        Color(red: 0.66, green: 0.81, blue: 0.95),  // Azzurro
+        Color(red: 0.70, green: 0.73, blue: 0.95),  // Pervinca
+        Color(red: 0.84, green: 0.72, blue: 0.94),  // Lilla
     ]
 
-    /// Picks a random index different from `lastIndex`
-    static func randomIndex(avoiding lastIndex: Int) -> Int {
-        let count = pastelColors.count
-        guard count > 1 else { return 0 }
-        var idx = Int.random(in: 0..<count)
-        while idx == lastIndex {
-            idx = Int.random(in: 0..<count)
-        }
-        return idx
+    /// Vivid version of each pastel (same hue, more saturated, a bit darker):
+    /// used for the glossy monogram orb and the countdown ring.
+    static let accentColors: [Color] = pastelColors.map { vivid($0, saturation: 1.9, brightness: 0.86) }
+    /// Lighter vivid tone for the orb's highlight
+    static let accentHighlightColors: [Color] = pastelColors.map { vivid($0, saturation: 1.4, brightness: 1.0) }
+
+    private static func vivid(_ color: Color, saturation: CGFloat, brightness: CGFloat) -> Color {
+        let ns = NSColor(color).usingColorSpace(.sRGB) ?? .gray
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        ns.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        return Color(hue: h, saturation: min(1, s * saturation), brightness: min(1, b * brightness))
     }
 
     static func color(for index: Int) -> Color {
-        let safeIndex = index >= 0 && index < pastelColors.count ? index : 0
-        return pastelColors[safeIndex]
+        pastelColors[safe(index)]
+    }
+
+    static func accent(for index: Int) -> Color {
+        accentColors[safe(index)]
+    }
+
+    static func accentHighlight(for index: Int) -> Color {
+        accentHighlightColors[safe(index)]
+    }
+
+    private static func safe(_ index: Int) -> Int {
+        index >= 0 && index < pastelColors.count ? index : 0
     }
 }
