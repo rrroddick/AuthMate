@@ -18,7 +18,12 @@ struct AccountRowView: View {
     private var isExpiring: Bool { timeRemaining <= 5 }
     private var accent: Color { CardColorModel.accent(for: account.colorIndex) }
     
-    let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    /// One clock shared by every row. A per-instance publisher was rebuilt on every
+    /// struct init (LazyVStack re-inits rows while scrolling) and resubscribed each time.
+    private static let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    /// Current code per account for its 30 s window (only the 6-digit code, never the secret).
+    private static var pinCache: [UUID: (counter: UInt64, pin: String)] = [:]
     
     var formattedPin: String {
         guard pin.count == 6 else { return pin }
@@ -39,6 +44,8 @@ struct AccountRowView: View {
                             endRadius: 30
                         )
                     )
+                    // Shadow on the shape alone: far cheaper than shadowing the composited ZStack
+                    .shadow(color: accent.opacity(0.45), radius: 6, x: 0, y: 3)
                 // Specular highlight
                 Ellipse()
                     .fill(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0)], startPoint: .top, endPoint: .bottom))
@@ -51,7 +58,6 @@ struct AccountRowView: View {
                     .shadow(color: .black.opacity(0.18), radius: 1, x: 0, y: 1)
             }
             .frame(width: 44, height: 44)
-            .shadow(color: accent.opacity(0.45), radius: 6, x: 0, y: 3)
             .offset(y: -8)
             
             VStack(alignment: .leading, spacing: 8) {
@@ -111,6 +117,13 @@ struct AccountRowView: View {
         .background(
             RoundedRectangle(cornerRadius: 20)
                 .fill(CardColorModel.color(for: account.colorIndex))
+                // Drop shadow from the card shape only (not from the text/orb above it)
+                .shadow(color: .black.opacity(0.2), radius: 10, x: 0, y: 5)
+                // Hover highlight: a plain overlay, no filters or animated shadow radius
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20)
+                        .fill(Color.white.opacity(isHovered ? 0.10 : 0))
+                )
                 // Glass sheen: light from the top, fading out by mid-card
                 .overlay(
                     RoundedRectangle(cornerRadius: 20)
@@ -138,8 +151,6 @@ struct AccountRowView: View {
                         )
                 )
         )
-        .brightness(isHovered ? 0.03 : 0)
-        .shadow(color: .black.opacity(isHovered ? 0.26 : 0.2), radius: isHovered ? 13 : 10, x: 0, y: isHovered ? 7 : 5)
         .scaleEffect(isHovered ? 1.015 : 1)
         .animation(.easeOut(duration: 0.15), value: isHovered)
         .onHover { isHovered = $0 }
@@ -171,7 +182,7 @@ struct AccountRowView: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
         }
-        .onReceive(timer) { _ in
+        .onReceive(Self.ticker) { _ in
             updateTOTP()
         }
         .onAppear {
@@ -191,8 +202,16 @@ struct AccountRowView: View {
         // timeRemaining > 29 would miss rollovers on a delayed tick; counter change never does.
         if pin == "------" || counter != lastCounter {
             lastCounter = counter
+            // LazyVStack recreates rows (fresh @State) as they scroll back into view:
+            // reuse the code already computed for this 30 s window instead of hitting
+            // the Keychain on the main thread for every re-appearing row.
+            if let cached = Self.pinCache[account.id], cached.counter == counter {
+                pin = cached.pin
+                return
+            }
             if let secret = try? KeychainManager.getSecret(for: account.secretReference) {
                 if let newPin = try? TOTPGenerator.generatePIN(secret: secret) {
+                    Self.pinCache[account.id] = (counter, newPin)
                     // Animate only real rollovers, not the first fill from "------"
                     if pin == "------" {
                         pin = newPin
