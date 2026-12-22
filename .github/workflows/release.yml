@@ -30,6 +30,8 @@ jobs:
           xcodebuild -version
 
       - name: Build (.app)
+        # INJECT_BASE_ENTITLEMENTS=NO keeps the debug entitlement get-task-allow out of
+        # the release: it would let other processes read the app's memory (TOTP secrets).
         run: |
           xcodebuild \
             -project "$PROJECT" \
@@ -39,6 +41,7 @@ jobs:
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
             build
 
       - name: Package .app into a zip
