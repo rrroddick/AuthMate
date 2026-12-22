@@ -4,6 +4,7 @@ struct ContentView: View {
     @EnvironmentObject var store: AccountStore
     @State private var showingAddAccount = false
     @State private var searchText = ""
+    @State private var isPopoverVisible = true
     @FocusState private var searchFocused: Bool
 
     private var filteredAccounts: [OTPAccount] {
@@ -144,8 +145,9 @@ struct ContentView: View {
         }
         .frame(width: 340, height: 500)
         .background {
-            WindowConfigurator()
+            WindowConfigurator(isVisible: $isPopoverVisible)
         }
+        .environment(\.isPopoverVisible, isPopoverVisible)
         .popover(isPresented: $showingAddAccount) {
             AddAccountView()
         }

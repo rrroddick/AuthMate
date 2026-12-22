@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// Steps once per second. Deliberately not animated: a 1 s animation restarted every second
+/// never ends, and kept half a CPU core busy redrawing every ring at full frame rate.
 struct CircularProgressView: View {
     var progress: Double
     var color: Color
@@ -21,7 +23,6 @@ struct CircularProgressView: View {
                     )
                 )
                 .rotationEffect(.degrees(-90))
-                .animation(.linear(duration: 1.0), value: progress)
         }
     }
 }

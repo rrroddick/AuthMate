@@ -5,17 +5,12 @@ struct AccountRowView: View {
     let account: OTPAccount
     
     @State private var pin: String = "------"
-    @State private var timeRemaining: Double = 30.0
-    @State private var progress: Double = 1.0
+    @State private var isExpiring: Bool = false
     @State private var showCopied: Bool = false
     @State private var lastCounter: UInt64 = 0
     @State private var isHovered: Bool = false
-    @State private var pulse: Bool = false
+    @Environment(\.isPopoverVisible) private var isPopoverVisible
 
-    /// Deep red that still reads on every pastel (plain `.red` washes out on pink/peach)
-    private static let expiringColor = Color(red: 0.78, green: 0.08, blue: 0.16)
-
-    private var isExpiring: Bool { timeRemaining <= 5 }
     private var accent: Color { CardColorModel.accent(for: account.colorIndex) }
     
     /// Natural height of a card with both issuer and name
@@ -23,7 +18,7 @@ struct AccountRowView: View {
 
     /// One clock shared by every row. A per-instance publisher was rebuilt on every
     /// struct init (LazyVStack re-inits rows while scrolling) and resubscribed each time.
-    private static let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    fileprivate static let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     /// Current code per account for its 30 s window (only the 6-digit code, never the secret).
     private static var pinCache: [UUID: (counter: UInt64, pin: String)] = [:]
@@ -85,37 +80,24 @@ struct AccountRowView: View {
                     }
                 }
                 
+                .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
+
                 // Code and Timer directly underneath
                 HStack(alignment: .center) {
                     Text(formattedPin)
                         .font(.system(size: 26, weight: .bold, design: .rounded))
                         .kerning(1.5)
-                        .foregroundColor(.white)
+                        // Dimmed in the last seconds: "this code is about to change". A plain colour:
+                        // an animated .opacity() here made scrolling stutter until the rollover
+                        .foregroundColor(.white.opacity(isExpiring ? 0.85 : 1))
                         .contentTransition(.numericText())
-                        // Slight fade in the last seconds: "this code is about to change"
-                        .opacity(isExpiring ? 0.85 : 1)
-                        .animation(.easeInOut(duration: 0.4), value: isExpiring)
+                        .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
                     
                     Spacer()
                     
-                    HStack(spacing: 6) {
-                        // Seconds only near the end, left of the ring so the ring never moves
-                        if timeRemaining <= 10 {
-                            Text("\(Int(timeRemaining))s")
-                                .font(.system(.caption2, design: .rounded).bold())
-                                .foregroundColor(isExpiring ? Self.expiringColor : .white.opacity(0.9))
-                                .monospacedDigit()
-                        }
-                        CircularProgressView(progress: progress, color: isExpiring ? Self.expiringColor : accent)
-                            .frame(width: 21, height: 21)
-                            .scaleEffect(isExpiring && pulse ? 1.2 : 1)
-                            .animation(.easeInOut(duration: 0.45), value: pulse)
-                    }
+                    CountdownView(accent: accent)
                 }
             }
-            // Soft drop shadow under the white text: lifts it off the pastel fill
-            // without changing the card colours.
-            .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 16)
@@ -190,20 +172,24 @@ struct AccountRowView: View {
             }
         }
         .onReceive(Self.ticker) { _ in
-            updateTOTP()
+            // The popover's views stay alive after it closes: do nothing until it reopens
+            if isPopoverVisible { updateTOTP() }
+        }
+        .onChange(of: isPopoverVisible) { _, visible in
+            if visible { updateTOTP(animated: false) }
         }
         .onAppear {
             updateTOTP()
         }
     }
     
-    private func updateTOTP() {
+    private func updateTOTP(animated: Bool = true) {
         let now = Date().timeIntervalSince1970
         let interval = 30.0
         let counter = UInt64(now / interval)
-        timeRemaining = interval - now.truncatingRemainder(dividingBy: interval)
-        progress = timeRemaining / interval
-        pulse = isExpiring ? !pulse : false
+        // Written only when it changes, so the whole card isn't re-evaluated every second
+        let expiring = interval - now.truncatingRemainder(dividingBy: interval) <= 5
+        if expiring != isExpiring { isExpiring = expiring }
 
         // Counter-based refresh: immune to timer jitter, App Nap, and popover reopen.
         // timeRemaining > 29 would miss rollovers on a delayed tick; counter change never does.
@@ -220,7 +206,7 @@ struct AccountRowView: View {
                 if let newPin = try? TOTPGenerator.generatePIN(secret: secret) {
                     Self.pinCache[account.id] = (counter, newPin)
                     // Animate only real rollovers, not the first fill from "------"
-                    if pin == "------" {
+                    if pin == "------" || !animated {
                         pin = newPin
                     } else {
                         withAnimation(.snappy) { pin = newPin }
@@ -235,6 +221,7 @@ struct AccountRowView: View {
     }
     
     private func copyToClipboard() {
+        updateTOTP()  // never copy a code from a previous window
         guard pin != "------" && pin != "ERR" && pin != "N/A" else { return }
         
         let pasteboard = NSPasteboard.general
@@ -250,5 +237,47 @@ struct AccountRowView: View {
                 showCopied = false
             }
         }
+    }
+}
+
+/// Seconds + ring. Owns the per-second state, so each tick redraws only this small view.
+private struct CountdownView: View {
+    let accent: Color
+
+    @Environment(\.isPopoverVisible) private var isPopoverVisible
+    @State private var timeRemaining = Self.currentTimeRemaining()
+
+    /// Deep red that still reads on every pastel (plain `.red` washes out on pink/peach)
+    private static let expiringColor = Color(red: 0.78, green: 0.08, blue: 0.16)
+
+    private var isExpiring: Bool { timeRemaining <= 5 }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            // Seconds only near the end, left of the ring so the ring never moves
+            if timeRemaining <= 10 {
+                Text("\(Int(timeRemaining))s")
+                    .font(.system(.caption2, design: .rounded).bold())
+                    .foregroundColor(isExpiring ? Self.expiringColor : .white.opacity(0.9))
+                    .monospacedDigit()
+                    .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
+            }
+            CircularProgressView(progress: timeRemaining / 30, color: isExpiring ? Self.expiringColor : accent)
+                .frame(width: 21, height: 21)
+        }
+        .onReceive(AccountRowView.ticker) { _ in
+            if isPopoverVisible { tick() }
+        }
+        .onChange(of: isPopoverVisible) { _, visible in
+            if visible { tick() }
+        }
+    }
+
+    private func tick() {
+        timeRemaining = Self.currentTimeRemaining()
+    }
+
+    private static func currentTimeRemaining() -> Double {
+        30 - Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 30)
     }
 }
