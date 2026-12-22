@@ -18,6 +18,9 @@ struct AccountRowView: View {
     private var isExpiring: Bool { timeRemaining <= 5 }
     private var accent: Color { CardColorModel.accent(for: account.colorIndex) }
     
+    /// Natural height of a card with both issuer and name
+    private static let cardHeight: CGFloat = 91
+
     /// One clock shared by every row. A per-instance publisher was rebuilt on every
     /// struct init (LazyVStack re-inits rows while scrolling) and resubscribed each time.
     private static let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -48,7 +51,7 @@ struct AccountRowView: View {
                     .shadow(color: accent.opacity(0.45), radius: 6, x: 0, y: 3)
                 // Specular highlight
                 Ellipse()
-                    .fill(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [.white.opacity(0.3), .white.opacity(0)], startPoint: .top, endPoint: .bottom))
                     .frame(width: 28, height: 15)
                     .offset(y: -11)
                 Text(String((account.issuer ?? account.name).prefix(1)).uppercased())
@@ -58,9 +61,8 @@ struct AccountRowView: View {
                     .shadow(color: .black.opacity(0.18), radius: 1, x: 0, y: 1)
             }
             .frame(width: 44, height: 44)
-            .offset(y: -8)
             
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 // Identifiers
                 VStack(alignment: .leading, spacing: 2) {
                     // Issuer shown first and larger (falls back to name if absent)
@@ -97,14 +99,17 @@ struct AccountRowView: View {
                     Spacer()
                     
                     HStack(spacing: 6) {
+                        // Seconds only near the end, left of the ring so the ring never moves
+                        if timeRemaining <= 10 {
+                            Text("\(Int(timeRemaining))s")
+                                .font(.system(.caption2, design: .rounded).bold())
+                                .foregroundColor(isExpiring ? Self.expiringColor : .white.opacity(0.9))
+                                .monospacedDigit()
+                        }
                         CircularProgressView(progress: progress, color: isExpiring ? Self.expiringColor : accent)
-                            .frame(width: 14, height: 14)
+                            .frame(width: 21, height: 21)
                             .scaleEffect(isExpiring && pulse ? 1.2 : 1)
                             .animation(.easeInOut(duration: 0.45), value: pulse)
-                        Text("\(Int(timeRemaining))s")
-                            .font(.system(.caption2, design: .rounded).bold())
-                            .foregroundColor(isExpiring ? Self.expiringColor : .white.opacity(0.9))
-                            .monospacedDigit()
                     }
                 }
             }
@@ -112,13 +117,15 @@ struct AccountRowView: View {
             // without changing the card colours.
             .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
         .padding(.horizontal, 16)
+        // Same height with or without an issuer line (content stays centred)
+        .frame(minHeight: Self.cardHeight)
         .background(
             RoundedRectangle(cornerRadius: 20)
                 .fill(CardColorModel.color(for: account.colorIndex))
                 // Drop shadow from the card shape only (not from the text/orb above it)
-                .shadow(color: .black.opacity(0.2), radius: 10, x: 0, y: 5)
+                .shadow(color: .black.opacity(0.14), radius: 5, x: 0, y: 2)
                 // Hover highlight: a plain overlay, no filters or animated shadow radius
                 .overlay(
                     RoundedRectangle(cornerRadius: 20)
@@ -130,7 +137,7 @@ struct AccountRowView: View {
                         .fill(
                             LinearGradient(
                                 stops: [
-                                    .init(color: .white.opacity(0.30), location: 0),
+                                    .init(color: .white.opacity(0.15), location: 0),
                                     .init(color: .white.opacity(0.0), location: 0.5),
                                 ],
                                 startPoint: .top,

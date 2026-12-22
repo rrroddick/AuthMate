@@ -123,7 +123,7 @@ struct ContentView: View {
                 .frame(maxHeight: .infinity)
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 10) {
+                    LazyVStack(spacing: 8) {
                         ForEach(filteredAccounts) { account in
                             AccountRowView(account: account)
                                 .contextMenu {
@@ -140,7 +140,7 @@ struct ContentView: View {
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 14)
+                    .padding(.top, 8)
                     .padding(.bottom, 14)
                 }
                 .frame(maxHeight: .infinity)

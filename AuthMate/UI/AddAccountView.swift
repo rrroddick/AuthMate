@@ -6,6 +6,10 @@ struct AddAccountView: View {
     @EnvironmentObject var store: AccountStore
     @Environment(\.dismiss) var dismiss
 
+    /// Periwinkle from the card palette, so the sheet matches the account list
+    private static let tintIndex = 7
+    private static let tint = CardColorModel.accent(for: tintIndex)
+
     @State private var inputMode: Int = 0 // 0: Manual, 1: URI, 2: Camera, 3: Image
 
     @State private var name: String = ""
@@ -19,9 +23,25 @@ struct AddAccountView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Add Account")
-                .font(.headline)
-                .padding()
+            HStack(spacing: 10) {
+                // Same glossy orb as the account cards
+                Image(systemName: "plus")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(width: 30, height: 30)
+                    .background(
+                        Circle()
+                            .fill(RadialGradient(colors: [CardColorModel.accentHighlight(for: Self.tintIndex), Self.tint],
+                                                 center: UnitPoint(x: 0.35, y: 0.3), startRadius: 1, endRadius: 21))
+                            .shadow(color: Self.tint.opacity(0.4), radius: 4, x: 0, y: 2)
+                    )
+                Text("Add Account")
+                    .font(.title3.weight(.semibold))
+                Spacer()
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 14)
 
             Picker("", selection: $inputMode) {
                 Text("Manual").tag(0)
@@ -30,7 +50,8 @@ struct AddAccountView: View {
                 Text("Image").tag(3)
             }
             .pickerStyle(.segmented)
-            .padding(.horizontal)
+            .labelsHidden()
+            .padding(.horizontal, 20)
             .padding(.bottom, 16)
             .onChange(of: inputMode) { errorMessage = nil }
 
@@ -40,8 +61,8 @@ struct AddAccountView: View {
                         handleScan(payload: payload)
                     }
                     .frame(height: 220)
-                    .cornerRadius(8)
-                    .padding(.horizontal)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    .padding(.horizontal, 20)
 
                     Text("Point the QR Code at the viewfinder.")
                         .font(.caption)
@@ -51,40 +72,38 @@ struct AddAccountView: View {
             } else if inputMode == 3 {
                 imageDropZone
             } else {
-                Form {
+                VStack(alignment: .leading, spacing: 10) {
                     if inputMode == 0 {
-                        Section {
-                            TextField("Account Name (e.g. user@email.com)", text: $name)
-                                .textFieldStyle(.roundedBorder)
+                        // Plain String title: a LocalizedStringKey would turn the sample email into a link
+                        TextField(String(localized: "Account Name (e.g. user@email.com)"), text: $name)
+                            .modifier(SoftField())
 
-                            TextField("Issuer (e.g. Google) [Optional]", text: $issuer)
-                                .textFieldStyle(.roundedBorder)
+                        TextField("Issuer (e.g. Google) [Optional]", text: $issuer)
+                            .modifier(SoftField())
 
-                            TextField("Base32 Secret", text: $secret)
-                                .textFieldStyle(.roundedBorder)
-                                .font(.system(.body, design: .monospaced))
-                                .disableAutocorrection(true)
-                        }
+                        TextField("Base32 Secret", text: $secret)
+                            .font(.system(.body, design: .monospaced))
+                            .disableAutocorrection(true)
+                            .modifier(SoftField())
                     } else {
-                        Section {
-                            TextEditor(text: $uriString)
-                                .frame(height: 100)
-                                .font(.system(.body, design: .monospaced))
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.2)))
-                            Text("Paste the otpauth:// URI obtained from a QR reader.")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
+                        TextEditor(text: $uriString)
+                            .font(.system(.body, design: .monospaced))
+                            .scrollContentBackground(.hidden)
+                            .frame(height: 100)
+                            .modifier(SoftField())
+                        Text("Paste the otpauth:// URI obtained from a QR reader.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
                     }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, 20)
             }
 
             if let error = errorMessage {
                 Text(error)
                     .foregroundColor(.red)
                     .font(.caption)
-                    .padding(.horizontal)
+                    .padding(.horizontal, 20)
                     .padding(.top, 8)
             }
 
@@ -94,6 +113,7 @@ struct AddAccountView: View {
                 Button("Cancel") {
                     dismiss()
                 }
+                .buttonStyle(.glass)
                 .keyboardShortcut(.cancelAction)
 
                 Spacer()
@@ -102,30 +122,32 @@ struct AddAccountView: View {
                     Button("Save") {
                         save()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
+                    .tint(Self.tint)
                     .keyboardShortcut(.defaultAction)
                 }
             }
-            .padding()
+            .controlSize(.large)
+            .padding(20)
         }
-        .frame(width: 400, height: 420)
+        .frame(width: 400, height: 380)
         .animation(.easeInOut, value: inputMode)
     }
 
     private var imageDropZone: some View {
         VStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(isDropTargeted ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
+            RoundedRectangle(cornerRadius: 20)
+                .fill(CardColorModel.color(for: Self.tintIndex).opacity(isDropTargeted ? 0.45 : 0.2))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(isDropTargeted ? Color.accentColor : Color.secondary.opacity(0.4),
+                    RoundedRectangle(cornerRadius: 20)
+                        .strokeBorder(Self.tint.opacity(isDropTargeted ? 1 : 0.55),
                                       style: StrokeStyle(lineWidth: 2, dash: [8]))
                 }
                 .overlay {
                     VStack(spacing: 12) {
                         Image(systemName: "qrcode")
                             .font(.system(size: 36))
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Self.tint)
                         Text("Drop a QR code image here")
                             .font(.subheadline)
                         Button("Choose File…") {
@@ -134,14 +156,14 @@ struct AddAccountView: View {
                     }
                 }
                 .frame(height: 170)
-                .padding(.horizontal)
+                .padding(.horizontal, 20)
                 .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: handleDrop)
 
             Text("Works with a photo or a screenshot of the QR code.")
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal)
+                .padding(.horizontal, 20)
         }
         .fileImporter(isPresented: $isChoosingImage,
                       allowedContentTypes: [.image],
@@ -234,5 +256,17 @@ struct AddAccountView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+/// Borderless rounded field used across the sheet
+private struct SoftField: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.06)))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.08)))
     }
 }

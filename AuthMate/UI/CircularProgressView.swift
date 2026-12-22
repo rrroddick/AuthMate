@@ -8,15 +8,15 @@ struct CircularProgressView: View {
         ZStack {
             Circle()
                 .stroke(
-                    color.opacity(0.45),
-                    lineWidth: 4
+                    color.opacity(0.3),
+                    lineWidth: 3
                 )
             Circle()
                 .trim(from: 0, to: progress)
                 .stroke(
                     color,
                     style: StrokeStyle(
-                        lineWidth: 4,
+                        lineWidth: 3,
                         lineCap: .round
                     )
                 )
