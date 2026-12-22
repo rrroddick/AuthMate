@@ -9,6 +9,7 @@ class AccountStore: ObservableObject {
     
     init() {
         loadAccounts()
+        KeychainManager.registerLegacyReferences(accounts.map(\.secretReference))
     }
     
     private func loadAccounts() {

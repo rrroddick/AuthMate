@@ -193,7 +193,7 @@ struct AccountRowView: View {
 
         // Counter-based refresh: immune to timer jitter, App Nap, and popover reopen.
         // timeRemaining > 29 would miss rollovers on a delayed tick; counter change never does.
-        if pin == "------" || counter != lastCounter {
+        if pin == "------" || pin == "N/A" || counter != lastCounter {
             lastCounter = counter
             // LazyVStack recreates rows (fresh @State) as they scroll back into view:
             // reuse the code already computed for this 30 s window instead of hitting

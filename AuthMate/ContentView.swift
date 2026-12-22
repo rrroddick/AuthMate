@@ -148,6 +148,9 @@ struct ContentView: View {
             WindowConfigurator(isVisible: $isPopoverVisible)
         }
         .environment(\.isPopoverVisible, isPopoverVisible)
+        .onChange(of: isPopoverVisible) { _, visible in
+            if visible { KeychainManager.retryAfterDenial() }
+        }
         .popover(isPresented: $showingAddAccount) {
             AddAccountView()
         }
