@@ -52,6 +52,7 @@ Google Authenticator esporta gli account tramite un QR speciale (formato `otpaut
 ### Requisiti
 
 - macOS 26 (Tahoe) o superiore
+- Mac con Apple Silicon (M1 o successivo) per il binario precompilato
 - Xcode 26+ (per compilare dal sorgente)
 
 ### Installazione
@@ -106,6 +107,7 @@ Google Authenticator exports accounts via a special QR code (in `otpauth-migrati
 ### Requirements
 
 - macOS 26 (Tahoe) or later
+- An Apple silicon Mac (M1 or later) for the pre-built binary
 - Xcode 26+ (to build from source)
 
 ### Installation
