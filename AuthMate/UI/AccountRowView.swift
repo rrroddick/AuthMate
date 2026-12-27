@@ -9,7 +9,6 @@ struct AccountRowView: View {
     var copyTrigger = 0
     
     @State private var pin: String = "------"
-    @State private var isExpiring: Bool = false
     @State private var showCopied: Bool = false
     /// Copy wave, 0...1 (0 = no wave on screen)
     @State private var wave: Double = 0
@@ -21,6 +20,7 @@ struct AccountRowView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var accent: Color { CardColorModel.accent(for: account.colorIndex) }
+    private var deep: Color { CardColorModel.deep(for: account.colorIndex) }
     
     /// Natural height of a card with both issuer and name
     private static let cardHeight: CGFloat = 91
@@ -55,7 +55,7 @@ struct AccountRowView: View {
                             .foregroundColor(.white)
                             .lineLimit(1)
                         Text(account.name)
-                            .font(.caption.weight(.medium))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(.white.opacity(0.95))
                             .lineLimit(1)
                     } else {
@@ -67,7 +67,7 @@ struct AccountRowView: View {
                     }
                 }
                 
-                .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
+                .modifier(LegibleShadow(color: deep))
 
                 // Code, with the copy confirmation beside it
                 HStack(alignment: .center) {
@@ -76,11 +76,10 @@ struct AccountRowView: View {
                         .kerning(1.5)
                         .lineLimit(1)
                         .fixedSize()
-                        // Dimmed in the last seconds: "this code is about to change". A plain colour:
-                        // an animated .opacity() here made scrolling stutter until the rollover
-                        .foregroundColor(.white.opacity(isExpiring ? 0.85 : 1))
+                        // Never dimmed near expiry: that is when it has to be read fastest
+                        .foregroundColor(.white)
                         .contentTransition(.numericText())
-                        .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
+                        .modifier(LegibleShadow(color: deep))
                     
                     Spacer(minLength: 4)
 
@@ -91,13 +90,13 @@ struct AccountRowView: View {
                             .fixedSize()
                             .padding(.horizontal, 9)
                             .padding(.vertical, 4)
-                            .background(Capsule().fill(accent))
+                            .background(Capsule().fill(deep.opacity(0.75)))
                             .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
                     } else if isReturnTarget {
                         Image(systemName: "return")
                             .font(.system(size: 13, weight: .bold))
                             .foregroundColor(.white)
-                            .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
+                            .modifier(LegibleShadow(color: deep))
                     }
                 }
             }
@@ -108,7 +107,13 @@ struct AccountRowView: View {
         .frame(minHeight: Self.cardHeight)
         .background(
             Self.cardShape
-                .fill(CardColorModel.color(for: account.colorIndex))
+                .fill(
+                    LinearGradient(
+                        colors: [CardColorModel.fuller(for: account.colorIndex), CardColorModel.color(for: account.colorIndex)],
+                        startPoint: .bottomLeading,
+                        endPoint: .topTrailing
+                    )
+                )
                 // Drop shadow from the card shape only (not from the text/orb above it)
                 .shadow(color: .black.opacity(0.14), radius: 5, x: 0, y: 2)
                 // Hover highlight: a plain overlay, no filters or animated shadow radius
@@ -232,9 +237,6 @@ struct AccountRowView: View {
         let now = Date().timeIntervalSince1970
         let interval = 30.0
         let counter = UInt64(now / interval)
-        // Written only when it changes, so the whole card isn't re-evaluated every second
-        let expiring = interval - now.truncatingRemainder(dividingBy: interval) <= 5
-        if expiring != isExpiring { isExpiring = expiring }
 
         // Counter-based refresh: immune to timer jitter, App Nap, and popover reopen.
         // timeRemaining > 29 would miss rollovers on a delayed tick; counter change never does.
@@ -295,6 +297,18 @@ struct AccountRowView: View {
                 showCopied = false
             }
         }
+    }
+}
+
+/// Tight edge that outlines the glyphs plus a soft halo, both in the card's hue:
+/// keeps white text readable on the pastels
+private struct LegibleShadow: ViewModifier {
+    let color: Color
+
+    func body(content: Content) -> some View {
+        content
+            .shadow(color: color.opacity(0.75), radius: 0.6, x: 0, y: 0.5)
+            .shadow(color: color.opacity(0.45), radius: 3, x: 0, y: 1)
     }
 }
 

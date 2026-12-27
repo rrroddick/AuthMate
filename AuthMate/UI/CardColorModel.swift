@@ -20,6 +20,14 @@ struct CardColorModel {
     /// Lighter vivid tone for the orb's highlight
     static let accentHighlightColors: [Color] = pastelColors.map { vivid($0, saturation: 1.4, brightness: 1.0) }
 
+    /// Dark tone of the same hue: text shadows and the "Copied!" capsule
+    static let deepColors: [Color] = pastelColors.map { vivid($0, saturation: 2.6, brightness: 0.50) }
+    /// Fuller pastel behind the text, for contrast. Lemon stays as it is: any darker and it turns honey
+    static let fullerColors: [Color] = pastelColors.enumerated().map { index, color in
+        index == lemonIndex ? color : vivid(color, saturation: 1.45, brightness: 0.95)
+    }
+    private static let lemonIndex = 2
+
     private static func vivid(_ color: Color, saturation: CGFloat, brightness: CGFloat) -> Color {
         let ns = NSColor(color).usingColorSpace(.sRGB) ?? .gray
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
@@ -37,6 +45,14 @@ struct CardColorModel {
 
     static func accentHighlight(for index: Int) -> Color {
         accentHighlightColors[safe(index)]
+    }
+
+    static func deep(for index: Int) -> Color {
+        deepColors[safe(index)]
+    }
+
+    static func fuller(for index: Int) -> Color {
+        fullerColors[safe(index)]
     }
 
     private static func safe(_ index: Int) -> Int {
