@@ -21,7 +21,7 @@
 - Codici TOTP aggiornati in tempo reale con timer circolare a scadenza
 - Copia il codice con un click, o senza mouse: apri, scrivi il nome dell'account e premi Invio
 - Card pastello con colore fisso per ogni account e ricerca rapida tra gli account
-- Aggiunta account tramite inserimento manuale, URI `otpauth://` o scansione QR con la fotocamera
+- Aggiunta account tramite inserimento manuale, URI `otpauth://`, scansione QR con la fotocamera o immagine di un QR
 - Importazione in blocco da Google Authenticator tramite QR di migrazione (`otpauth-migration://`)
 - Interfaccia in italiano o inglese in base alla lingua del sistema operativo
 
@@ -29,17 +29,18 @@
 
 - **Offline**: nessuna connessione di rete, i codici non lasciano mai il dispositivo.
 - **Keychain**: i segreti TOTP (chiavi Base32) sono salvati esclusivamente nel Keychain nativo di macOS — mai su disco o in `UserDefaults`.
-- **Sandbox**: l'app è sandboxed; l'unico permesso aggiuntivo richiesto è l'accesso alla fotocamera (opzionale, per la scansione QR).
+- **Sandbox**: l'app è sandboxed; gli unici permessi aggiuntivi sono la fotocamera (opzionale, per la scansione QR) e la sola lettura dei file che scegli tu (per importare l'immagine di un QR).
 
 ### Aggiungere un Account
 
-Clicca l'icona nella menu bar, poi il pulsante **+** in alto a destra. Sono disponibili tre modalità:
+Clicca l'icona nella menu bar, poi il pulsante **+** in alto a destra. Sono disponibili quattro modalità:
 
 | Modalità | Quando usarla |
 |----------|---------------|
 | **Manuale** | Hai nome, issuer e segreto Base32 a portata di mano |
 | **URI** | Hai già una stringa `otpauth://totp/...` (es. esportata da un altro gestore) |
 | **QR Camera** | Vuoi scansionare un QR code direttamente dallo schermo o da un foglio |
+| **Immagine** | Hai una foto o uno screenshot del QR code: trascinalo o scegli il file |
 
 ### Importare da Google Authenticator
 
@@ -74,7 +75,7 @@ L'app non ha una finestra principale e non appare nel Dock: al lancio comparirà
 - Real-time TOTP codes with a circular countdown timer
 - One-click copy to clipboard, or mouse-free: open, type the account name and press Return
 - Pastel cards with a fixed colour per account, plus quick search across accounts
-- Add accounts via manual entry, `otpauth://` URI, or camera QR scan
+- Add accounts via manual entry, `otpauth://` URI, camera QR scan, or an image of a QR code
 - Bulk import from Google Authenticator via migration QR (`otpauth-migration://`)
 - UI language follows the operating system (Italian or English)
 
@@ -82,17 +83,18 @@ L'app non ha una finestra principale e non appare nel Dock: al lancio comparirà
 
 - **Offline**: no network connections; codes never leave your device.
 - **Keychain**: TOTP secrets (Base32 keys) are stored exclusively in the native macOS Keychain — never on disk or in `UserDefaults`.
-- **Sandboxed**: the only extra entitlement requested is camera access (optional, for QR scanning).
+- **Sandboxed**: the only extra entitlements are camera access (optional, for QR scanning) and read-only access to files you pick yourself (to import an image of a QR code).
 
 ### Adding an Account
 
-Click the menu bar icon, then the **+** button in the top-right corner. Three modes are available:
+Click the menu bar icon, then the **+** button in the top-right corner. Four modes are available:
 
 | Mode | When to use |
 |------|-------------|
 | **Manual** | You have the account name, issuer, and Base32 secret at hand |
 | **URI** | You already have an `otpauth://totp/...` string (e.g. exported from another manager) |
 | **QR Camera** | You want to scan a QR code directly from your screen or a printed sheet |
+| **Image** | You have a photo or screenshot of the QR code: drop it in or choose the file |
 
 ### Importing from Google Authenticator
 
