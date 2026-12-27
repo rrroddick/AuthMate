@@ -19,7 +19,7 @@
 ### Funzionalità
 
 - Codici TOTP aggiornati in tempo reale con timer circolare a scadenza
-- Copia il codice con un click
+- Copia il codice con un click, o senza mouse: apri, scrivi il nome dell'account e premi Invio
 - Card pastello con colore fisso per ogni account e ricerca rapida tra gli account
 - Aggiunta account tramite inserimento manuale, URI `otpauth://` o scansione QR con la fotocamera
 - Importazione in blocco da Google Authenticator tramite QR di migrazione (`otpauth-migration://`)
@@ -55,7 +55,7 @@ Google Authenticator esporta gli account tramite un QR speciale (formato `otpaut
 
 ### Installazione
 
-L'app non ha una finestra principale e non appare nel Dock: al lancio comparirà direttamente nella menu bar, vicino all'orologio, con l'icona a scudo.
+L'app non ha una finestra principale e non appare nel Dock: al lancio comparirà direttamente nella menu bar, vicino all'orologio, con l'icona a lucchetto in un anello.
 
 **Binario precompilato (consigliato):** scarica l'ultima versione dalla sezione [Releases](../../releases) ed esegui direttamente l'app.
 
@@ -72,7 +72,7 @@ L'app non ha una finestra principale e non appare nel Dock: al lancio comparirà
 ### Features
 
 - Real-time TOTP codes with a circular countdown timer
-- One-click copy to clipboard
+- One-click copy to clipboard, or mouse-free: open, type the account name and press Return
 - Pastel cards with a fixed colour per account, plus quick search across accounts
 - Add accounts via manual entry, `otpauth://` URI, or camera QR scan
 - Bulk import from Google Authenticator via migration QR (`otpauth-migration://`)
@@ -108,7 +108,7 @@ Google Authenticator exports accounts via a special QR code (in `otpauth-migrati
 
 ### Installation
 
-The app has no main window and does not appear in the Dock. Once launched, it lives entirely in the menu bar, near the clock, as a shield icon.
+The app has no main window and does not appear in the Dock. Once launched, it lives entirely in the menu bar, near the clock, as a padlock inside a ring.
 
 **Pre-built binary (recommended):** download the latest release from the [Releases](../../releases) section and run the app directly.
 

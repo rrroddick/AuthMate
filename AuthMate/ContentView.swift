@@ -5,6 +5,10 @@ struct ContentView: View {
     @State private var showingAddAccount = false
     @State private var searchText = ""
     @State private var isPopoverVisible = true
+    /// Account copied with Return; the counter makes repeated copies of the same one register
+    @State private var returnCopy: (id: UUID, count: Int)?
+    @State private var scrollPosition = ScrollPosition(edge: .top)
+    @State private var edges = ScrollEdges(above: false, below: false)
     @FocusState private var searchFocused: Bool
 
     private var filteredAccounts: [OTPAccount] {
@@ -15,118 +19,29 @@ struct ContentView: View {
         }
     }
 
+    /// The account Return copies: the first match, only while searching
+    private var returnTarget: OTPAccount? {
+        searchText.isEmpty ? nil : filteredAccounts.first
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            // Floating transparent header
-            HStack(alignment: .center) {
-                Text("AuthMate")
-                    .font(.title3)
-                    .fontWeight(.semibold)
-                    .foregroundColor(.primary)
-
-                Spacer(minLength: 12)
-
-                if !store.accounts.isEmpty {
-                    HStack(spacing: 5) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(.secondary)
-                        TextField("Search", text: $searchText)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 13))
-                            .frame(maxWidth: .infinity)
-                            .focused($searchFocused)
-                            .onKeyPress(.escape) {
-                                searchText = ""
-                                searchFocused = false
-                                return .handled
-                            }
-                        if !searchText.isEmpty {
-                            Button(action: {
-                                searchText = ""
-                                searchFocused = false
-                            }) {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 10)
-                    .frame(maxWidth: 140, minHeight: 28)
-                    .glassEffect(.regular, in: .capsule)
-                }
-
-                // One container so the glass shapes blend like system controls
-                GlassEffectContainer(spacing: 8) {
-                    HStack(spacing: 8) {
-                        Button(action: {
-                            showingAddAccount = true
-                        }) {
-                            Image(systemName: "plus")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundColor(.primary)
-                                .frame(width: 28, height: 28)
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .glassEffect(.regular.interactive(), in: .circle)
-                        .help("Add account")
-
-                        Button(action: {
-                            confirmQuit()
-                        }) {
-                            Image(systemName: "power")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(.secondary)
-                                .frame(width: 28, height: 28)
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .glassEffect(.regular.interactive(), in: .circle)
-                        .help("Quit")
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 8)
+            header
 
             // Account list
             if store.accounts.isEmpty {
-                VStack(spacing: 14) {
-                    Image(systemName: "lock.shield")
-                        .font(.system(size: 44))
-                        .foregroundColor(.secondary)
-                    Text("No Accounts")
-                        .font(.headline)
-                    Text("Press + to add an account\nor paste an otpauth:// URI")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .padding()
-                .frame(maxHeight: .infinity)
+                emptyState
             } else if filteredAccounts.isEmpty {
-                VStack(spacing: 14) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 44))
-                        .foregroundColor(.secondary)
-                    Text("No Results")
-                        .font(.headline)
-                    Text("No accounts match \"\(searchText)\"")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .padding()
-                .frame(maxHeight: .infinity)
+                noResults
             } else {
                 ScrollView {
                     LazyVStack(spacing: 8) {
                         ForEach(filteredAccounts) { account in
-                            AccountRowView(account: account)
+                            AccountRowView(
+                                account: account,
+                                isReturnTarget: account.id == returnTarget?.id,
+                                copyTrigger: returnCopy?.id == account.id ? returnCopy?.count ?? 0 : 0
+                            )
                                 .contextMenu {
                                     Button(role: .destructive) {
                                         confirmDelete(account)
@@ -136,10 +51,19 @@ struct ContentView: View {
                                 }
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .padding(.bottom, 14)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 6)
+                    .padding(.bottom, 10)
                 }
+                .scrollPosition($scrollPosition)
+                // Bools, not the offset: the view updates only when an edge is reached or left
+                .onScrollGeometryChange(for: ScrollEdges.self) { g in
+                    ScrollEdges(above: g.visibleRect.minY > 4,
+                                below: g.visibleRect.maxY < g.contentSize.height - 4)
+                } action: { _, new in
+                    withAnimation(.easeOut(duration: 0.2)) { edges = new }
+                }
+                .mask { edgeFade }
                 .frame(maxHeight: .infinity)
             }
         }
@@ -149,11 +73,151 @@ struct ContentView: View {
         }
         .environment(\.isPopoverVisible, isPopoverVisible)
         .onChange(of: isPopoverVisible) { _, visible in
-            if visible { KeychainManager.retryAfterDenial() }
+            if visible {
+                KeychainManager.retryAfterDenial()
+                // Ready to type: open, "git", Return
+                DispatchQueue.main.async { searchFocused = true }
+            } else {
+                searchText = ""
+            }
         }
+        // The first match must be on screen: it's the one Return copies
+        .onChange(of: searchText) { scrollPosition.scrollTo(edge: .top) }
         .popover(isPresented: $showingAddAccount) {
             AddAccountView()
         }
+    }
+
+    private static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+
+    // One glass container so the shapes blend like system controls
+    private var header: some View {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                if store.accounts.isEmpty {
+                    Text("AuthMate").font(.title3.weight(.semibold)).padding(.leading, 4)
+                    Spacer()
+                } else {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(.secondary)
+                        TextField("Search", text: $searchText)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 13))
+                            .focused($searchFocused)
+                            .onSubmit {
+                                guard let target = returnTarget else { return }
+                                returnCopy = (target.id, (returnCopy?.count ?? 0) + 1)
+                            }
+                            .onKeyPress(.escape) {
+                                searchText = ""
+                                searchFocused = false
+                                return .handled
+                            }
+                        if !searchText.isEmpty {
+                            Button {
+                                searchText = ""
+                                searchFocused = false
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 11)
+                    .frame(maxWidth: .infinity, minHeight: 30)
+                    .glassEffect(.regular, in: .capsule)
+                }
+
+                Button { showingAddAccount = true } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.primary)
+                        .frame(width: 30, height: 30)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .help("Add account")
+
+                Menu {
+                    Section {
+                        Button("Quit") { confirmQuit() }
+                    } header: {
+                        Text(verbatim: "AuthMate \(Self.version)")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.secondary)
+                        .frame(width: 30, height: 30)
+                        .contentShape(Circle())
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .help("More")
+            }
+        }
+        .padding(.horizontal, 13)
+        .padding(.top, 13)
+        .padding(.bottom, 6)
+    }
+
+    /// Cards dissolve at an edge only while there is more to scroll that way
+    private var edgeFade: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.black.opacity(edges.above ? 0 : 1), .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: 18)
+            Color.black
+            LinearGradient(colors: [.black, .black.opacity(edges.below ? 0 : 1)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 26)
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                PastelOrb(colorIndex: 0, size: 58, progress: 0.45).offset(x: -84, y: 14)
+                PastelOrb(colorIndex: 4, size: 58, progress: 0.9).offset(x: 84, y: 14)
+                PastelOrb(colorIndex: 7, size: 92, progress: 0.76, symbol: "lock.fill")
+            }
+            .padding(.bottom, 26)
+            Text("No Accounts").font(.system(.title3, design: .rounded).bold())
+            Text("Scan a QR code or paste a link\nto get your first code.")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.top, 6)
+            Button { showingAddAccount = true } label: {
+                Label("Add account", systemImage: "plus").fontWeight(.semibold).padding(.horizontal, 8)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(CardColorModel.accent(for: 7))
+            .controlSize(.large)
+            .padding(.top, 22)
+        }
+        .padding(.bottom, 30)
+        .frame(maxHeight: .infinity)
+    }
+
+    private var noResults: some View {
+        VStack(spacing: 0) {
+            PastelOrb(colorIndex: 7, size: 72, progress: 0.76, symbol: "magnifyingglass").padding(.bottom, 18)
+            Text("No Results").font(.system(.title3, design: .rounded).bold())
+            Text("No accounts match \"\(searchText)\"")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.top, 6)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 30)
+        .frame(maxHeight: .infinity)
     }
 
     /// Deleting also removes the secret from the Keychain, so it can't be undone.
@@ -191,3 +255,5 @@ struct ContentView: View {
         }
     }
 }
+
+private struct ScrollEdges: Equatable { var above: Bool, below: Bool }

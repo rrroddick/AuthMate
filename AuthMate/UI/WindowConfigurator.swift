@@ -41,7 +41,9 @@ private final class ConfiguratorView: NSView {
         window.hasShadow = false
         if let contentView = window.contentView {
             contentView.wantsLayer = true
-            contentView.layer?.cornerRadius = 15
+            // Concentric with the cards: 18 pt radius + 10 pt margin
+            contentView.layer?.cornerRadius = 28
+            contentView.layer?.cornerCurve = .continuous
             contentView.layer?.masksToBounds = true
         }
     }

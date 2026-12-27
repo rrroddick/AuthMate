@@ -325,16 +325,6 @@
         }
       }
     },
-    "Press + to add an account\nor paste an otpauth:// URI": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Premi + per aggiungere un account\no incollare un URI otpauth://"
-          }
-        }
-      }
-    },
     "Quit": {
       "localizations": {
         "it": {
@@ -445,6 +435,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Funziona con una foto o uno screenshot del QR Code."
+          }
+        }
+      }
+    },
+    "Scan a QR code or paste a link\nto get your first code.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scansiona un codice QR o incolla un link\nper avere il tuo primo codice."
+          }
+        }
+      }
+    },
+    "More": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altro"
           }
         }
       }
