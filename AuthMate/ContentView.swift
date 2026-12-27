@@ -8,7 +8,6 @@ struct ContentView: View {
     /// Account copied with Return; the counter makes repeated copies of the same one register
     @State private var returnCopy: (id: UUID, count: Int)?
     @State private var scrollPosition = ScrollPosition(edge: .top)
-    @State private var edges = ScrollEdges(above: false, below: false)
     @FocusState private var searchFocused: Bool
 
     private var filteredAccounts: [OTPAccount] {
@@ -35,7 +34,8 @@ struct ContentView: View {
                 noResults
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 8) {
+                    // Not lazy: rebuilding cards as they scrolled in was what made scrolling stutter
+                    VStack(spacing: 8) {
                         ForEach(filteredAccounts) { account in
                             AccountRowView(
                                 account: account,
@@ -56,14 +56,7 @@ struct ContentView: View {
                     .padding(.bottom, 10)
                 }
                 .scrollPosition($scrollPosition)
-                // Bools, not the offset: the view updates only when an edge is reached or left
-                .onScrollGeometryChange(for: ScrollEdges.self) { g in
-                    ScrollEdges(above: g.visibleRect.minY > 4,
-                                below: g.visibleRect.maxY < g.contentSize.height - 4)
-                } action: { _, new in
-                    withAnimation(.easeOut(duration: 0.2)) { edges = new }
-                }
-                .mask { edgeFade }
+                .modifier(EdgeFade())
                 .frame(maxHeight: .infinity)
             }
         }
@@ -168,17 +161,6 @@ struct ContentView: View {
         .padding(.bottom, 6)
     }
 
-    /// Cards dissolve at an edge only while there is more to scroll that way
-    private var edgeFade: some View {
-        VStack(spacing: 0) {
-            LinearGradient(colors: [.black.opacity(edges.above ? 0 : 1), .black], startPoint: .top, endPoint: .bottom)
-                .frame(height: 18)
-            Color.black
-            LinearGradient(colors: [.black, .black.opacity(edges.below ? 0 : 1)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 26)
-        }
-    }
-
     private var emptyState: some View {
         VStack(spacing: 0) {
             ZStack {
@@ -256,4 +238,33 @@ struct ContentView: View {
     }
 }
 
-private struct ScrollEdges: Equatable { var above: Bool, below: Bool }
+/// Cards dissolve at an edge only while there is more to scroll that way.
+/// Owns its state, so reaching an edge updates the mask alone and not every card.
+private struct EdgeFade: ViewModifier {
+    private struct Edges: Equatable {
+        var above = false
+        var below = false
+    }
+
+    @State private var edges = Edges()
+
+    func body(content: Content) -> some View {
+        content
+            // Bools, not the offset: this fires only when an edge is reached or left
+            .onScrollGeometryChange(for: Edges.self) { geometry in
+                Edges(above: geometry.visibleRect.minY > 4,
+                      below: geometry.visibleRect.maxY < geometry.contentSize.height - 4)
+            } action: { _, new in
+                withAnimation(.easeOut(duration: 0.2)) { edges = new }
+            }
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.black.opacity(edges.above ? 0 : 1), .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 18)
+                    Color.black
+                    LinearGradient(colors: [.black, .black.opacity(edges.below ? 0 : 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 26)
+                }
+            }
+    }
+}

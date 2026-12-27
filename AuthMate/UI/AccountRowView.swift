@@ -16,6 +16,8 @@ struct AccountRowView: View {
     @State private var copyID = 0
     @State private var lastCounter: UInt64 = 0
     @State private var isHovered: Bool = false
+    /// A reference, so tracking visibility while scrolling never redraws the card
+    @State private var visibility = Visibility()
     @Environment(\.isPopoverVisible) private var isPopoverVisible
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -28,7 +30,7 @@ struct AccountRowView: View {
     private static let cardShape = RoundedRectangle(cornerRadius: 18)
 
     /// One clock shared by every row. A per-instance publisher was rebuilt on every
-    /// struct init (LazyVStack re-inits rows while scrolling) and resubscribed each time.
+    /// struct init and resubscribed each time.
     fileprivate static let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     /// Current code per account for its 30 s window (only the 6-digit code, never the secret).
@@ -153,6 +155,7 @@ struct AccountRowView: View {
         .onTapGesture {
             copyToClipboard()
         }
+        .onScrollVisibilityChange(threshold: 0.01) { visibility.isOnScreen = $0 }
         .onChange(of: copyTrigger) { _, trigger in
             if trigger > 0 { copyToClipboard() }
         }
@@ -242,7 +245,7 @@ struct AccountRowView: View {
         // timeRemaining > 29 would miss rollovers on a delayed tick; counter change never does.
         if pin == "------" || pin == "N/A" || counter != lastCounter {
             lastCounter = counter
-            // LazyVStack recreates rows (fresh @State) as they scroll back into view:
+            // Searching removes and recreates rows (fresh @State):
             // reuse the code already computed for this 30 s window instead of hitting
             // the Keychain on the main thread for every re-appearing row.
             if let cached = Self.pinCache[account.id], cached.counter == counter {
@@ -252,8 +255,9 @@ struct AccountRowView: View {
             if let secret = try? KeychainManager.getSecret(for: account.secretReference) {
                 if let newPin = try? TOTPGenerator.generatePIN(secret: secret) {
                     Self.pinCache[account.id] = (counter, newPin)
-                    // Animate only real rollovers, not the first fill from "------"
-                    if pin == "------" || !animated {
+                    // Animate only real rollovers, not the first fill from "------", and only on
+                    // screen: every code changes at once, and animating them all drops frames
+                    if pin == "------" || !animated || !visibility.isOnScreen {
                         pin = newPin
                     } else {
                         withAnimation(.snappy) { pin = newPin }
@@ -298,6 +302,10 @@ struct AccountRowView: View {
             }
         }
     }
+}
+
+private final class Visibility {
+    var isOnScreen = true
 }
 
 /// Tight edge that outlines the glyphs plus a soft halo, both in the card's hue:
