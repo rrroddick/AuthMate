@@ -18,9 +18,9 @@
 
 ### Funzionalità
 
-- Codici TOTP aggiornati in tempo reale con timer circolare a scadenza
+- Codici TOTP aggiornati in tempo reale, con i secondi rimanenti sempre visibili
 - Copia il codice con un click, o senza mouse: apri, scrivi il nome dell'account e premi Invio
-- Card pastello con colore fisso per ogni account e ricerca rapida tra gli account
+- Mattonelle colorate su due colonne, con un colore fisso per ogni account, e ricerca rapida
 - Aggiunta account tramite inserimento manuale, URI `otpauth://`, scansione QR con la fotocamera o immagine di un QR
 - Importazione in blocco da Google Authenticator tramite QR di migrazione (`otpauth-migration://`)
 - Interfaccia in italiano o inglese in base alla lingua del sistema operativo
@@ -72,9 +72,9 @@ L'app non ha una finestra principale e non appare nel Dock: al lancio comparirà
 
 ### Features
 
-- Real-time TOTP codes with a circular countdown timer
+- Real-time TOTP codes, with the seconds left always in view
 - One-click copy to clipboard, or mouse-free: open, type the account name and press Return
-- Pastel cards with a fixed colour per account, plus quick search across accounts
+- Colourful two-column tiles with a fixed colour per account, plus quick search
 - Add accounts via manual entry, `otpauth://` URI, camera QR scan, or an image of a QR code
 - Bulk import from Google Authenticator via migration QR (`otpauth-migration://`)
 - UI language follows the operating system (Italian or English)
