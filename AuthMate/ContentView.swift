@@ -9,6 +9,7 @@ struct ContentView: View {
     @State private var returnCopy: (id: UUID, count: Int)?
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @FocusState private var searchFocused: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     private var filteredAccounts: [OTPAccount] {
         guard !searchText.isEmpty else { return store.accounts }
@@ -83,6 +84,11 @@ struct ContentView: View {
         }
     }
 
+    /// Periwinkle, the app's own accent
+    private var focusTint: Color {
+        colorScheme == .dark ? CardColorModel.accentHighlight(for: 7) : CardColorModel.accent(for: 7)
+    }
+
     private static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
 
     // One glass container so the shapes blend like system controls
@@ -95,8 +101,8 @@ struct ContentView: View {
                 } else {
                     HStack(spacing: 6) {
                         Image(systemName: "magnifyingglass")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(.secondary)
+                            .font(.system(size: 12, weight: searchFocused ? .bold : .medium))
+                            .foregroundColor(searchFocused ? focusTint : .secondary)
                         TextField("Search", text: $searchText)
                             .textFieldStyle(.plain)
                             .font(.system(size: 13))
@@ -124,7 +130,18 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 11)
                     .frame(maxWidth: .infinity, minHeight: 30)
+                    // The whole capsule focuses the field, not just the text
+                    .contentShape(Capsule())
+                    .onTapGesture { searchFocused = true }
+                    // Before the glass: added after it, the border ends up behind and gets blurred
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(focusTint, lineWidth: 2)
+                            .opacity(searchFocused ? 1 : 0)
+                            .allowsHitTesting(false)
+                    }
                     .glassEffect(.regular, in: .capsule)
+                    .animation(.easeOut(duration: 0.15), value: searchFocused)
                 }
 
                 Button { showingAddAccount = true } label: {
