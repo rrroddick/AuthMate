@@ -57,6 +57,7 @@ struct ContentView: View {
                 }
                 .scrollPosition($scrollPosition)
                 .modifier(EdgeFade())
+                .onScrollPhaseChange { _, phase in AccountTileView.isScrolling = phase.isScrolling }
                 .frame(maxHeight: .infinity)
             }
         }
@@ -72,6 +73,7 @@ struct ContentView: View {
                 DispatchQueue.main.async { searchFocused = true }
             } else {
                 searchText = ""
+                AccountTileView.isScrolling = false  // closed mid-scroll: the end may never arrive
             }
         }
         // The first match must be on screen: it's the one Return copies

@@ -32,6 +32,9 @@ struct AccountTileView: View {
     /// struct init and resubscribed each time.
     fileprivate static let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
+    /// Set by the list. Static, not an environment value: a change must not redraw every tile.
+    static var isScrolling = false
+
     /// Current code per account for its 30 s window (only the 6-digit code, never the secret).
     private static var pinCache: [UUID: (counter: UInt64, pin: String)] = [:]
     
@@ -55,11 +58,15 @@ struct AccountTileView: View {
                         .padding(.vertical, 4)
                         .background(Capsule().fill(.white))
                         .transition(.scale(scale: 0.6, anchor: .topTrailing).combined(with: .opacity))
-                } else if isReturnTarget {
-                    Image(systemName: "return")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(.white)
-                        .padding(4)
+                } else {
+                    HStack(spacing: 5) {
+                        if isReturnTarget {
+                            Image(systemName: "return")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundColor(.white)
+                        }
+                        CountdownBadge(expiringColor: deep)
+                    }
                 }
             }
 
@@ -92,7 +99,7 @@ struct AccountTileView: View {
             }
             .foregroundColor(.white)
             // In the tile's own hue: keeps white text crisp without greying the colour
-            .shadow(color: deep.opacity(0.55), radius: 1.5, x: 0, y: 1)
+            .shadow(color: deep.opacity(0.7), radius: 1.5, x: 0, y: 1)
         }
         .padding(11)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -138,12 +145,11 @@ struct AccountTileView: View {
         }
     }
     
-    /// White glass orb circled by the countdown, as in the app icon
+    /// White glass orb with the account's initial
     private var orb: some View {
         ZStack {
             Circle()
                 .fill(LinearGradient(colors: [.white.opacity(0.38), .white.opacity(0.16)], startPoint: .top, endPoint: .bottom))
-                .frame(width: 31, height: 31)
             // The monogram turns into a checkmark after a copy
             Group {
                 if showCopied {
@@ -151,16 +157,15 @@ struct AccountTileView: View {
                         .font(.system(size: 15, weight: .heavy))
                         .transition(.scale(scale: 0.3).combined(with: .opacity))
                 } else {
-                    Monogram(letter: String((account.issuer ?? account.name).prefix(1)).uppercased())
+                    Text(String((account.issuer ?? account.name).prefix(1)).uppercased())
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
                         .transition(.scale(scale: 0.3).combined(with: .opacity))
                 }
             }
             .foregroundColor(.white)
             .shadow(color: deep.opacity(0.4), radius: 1, x: 0, y: 1)
-
-            CountdownRing()
         }
-        .frame(width: 40, height: 40)
+        .frame(width: 36, height: 36)
     }
 
     /// Ring of light spreading from the orb. Exists only while a copy animates.
@@ -178,10 +183,10 @@ struct AccountTileView: View {
                         ],
                         center: .center,
                         startRadius: 0,
-                        endRadius: 20
+                        endRadius: 18
                     )
                 )
-                .frame(width: 40, height: 40)
+                .frame(width: 36, height: 36)
                 .modifier(WaveEffect(progress: wave))
                 .padding(11)
         }
@@ -208,8 +213,8 @@ struct AccountTileView: View {
                 if let newPin = try? TOTPGenerator.generatePIN(secret: secret) {
                     Self.pinCache[account.id] = (counter, newPin)
                     // Animate only real rollovers, not the first fill from "------", and only on
-                    // screen: every code changes at once, and animating them all drops frames
-                    if pin == "------" || !animated || !visibility.isOnScreen {
+                    // screen and at rest: every code changes at once, and animating them drops frames
+                    if pin == "------" || !animated || !visibility.isOnScreen || Self.isScrolling {
                         pin = newPin
                     } else {
                         withAnimation(.snappy) { pin = newPin }
@@ -270,62 +275,44 @@ private struct WaveEffect: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(1 + progress * 10)
+            .scaleEffect(1 + progress * 11)
             .opacity(1 - progress * progress)
     }
 }
 
-/// Seconds left in the 30 s window. Views using it own the per-second state, so a tick
-/// redraws only them and never the tile.
-private enum Countdown {
-    static func remaining() -> Double {
+/// Seconds left, inside a ring. Owns the per-second state, so a tick redraws only this
+/// small view and never the tile.
+private struct CountdownBadge: View {
+    /// Dark tone of the tile, for the digits on white in the last seconds
+    let expiringColor: Color
+
+    @Environment(\.isPopoverVisible) private var isPopoverVisible
+    @State private var remaining = Self.currentRemaining()
+
+    private var isExpiring: Bool { remaining <= 5 }
+
+    var body: some View {
+        let color = isExpiring ? expiringColor : .white
+        ZStack {
+            // Fills white near the end: stands out on every tile colour, unlike red
+            if isExpiring { Circle().fill(.white) }
+            CircularProgressView(progress: remaining / 30, color: color)
+                .padding(1.5)  // half the stroke, so it stays inside the frame
+            Text(verbatim: "\(max(1, Int(remaining.rounded(.up))))")
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundColor(color)
+        }
+        .frame(width: 28, height: 28)
+        .onReceive(AccountTileView.ticker) { _ in
+            if isPopoverVisible { remaining = Self.currentRemaining() }
+        }
+        .onChange(of: isPopoverVisible) { _, visible in
+            if visible { remaining = Self.currentRemaining() }
+        }
+    }
+
+    private static func currentRemaining() -> Double {
         30 - Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 30)
-    }
-}
-
-/// Ring around the orb. White on every tile, so it can't clash with the tile's colour.
-private struct CountdownRing: View {
-    @Environment(\.isPopoverVisible) private var isPopoverVisible
-    @State private var remaining = Countdown.remaining()
-
-    var body: some View {
-        CircularProgressView(progress: remaining / 30, color: .white)
-            .padding(1.5)  // half the stroke, so it stays inside the frame
-            .onReceive(AccountTileView.ticker) { _ in
-                if isPopoverVisible { remaining = Countdown.remaining() }
-            }
-            .onChange(of: isPopoverVisible) { _, visible in
-                if visible { remaining = Countdown.remaining() }
-            }
-    }
-}
-
-/// The account's initial, replaced by the seconds left when the code is about to change
-private struct Monogram: View {
-    let letter: String
-
-    @Environment(\.isPopoverVisible) private var isPopoverVisible
-    @State private var secondsLeft = Self.expiringSeconds()
-
-    var body: some View {
-        Text(secondsLeft.map(String.init) ?? letter)
-            .font(.system(size: 16, weight: .bold, design: .rounded))
-            .onReceive(AccountTileView.ticker) { _ in
-                if isPopoverVisible { update() }
-            }
-            .onChange(of: isPopoverVisible) { _, visible in
-                if visible { update() }
-            }
-    }
-
-    /// Written only when it changes: for 25 s out of 30 a tick costs nothing
-    private func update() {
-        let new = Self.expiringSeconds()
-        if new != secondsLeft { secondsLeft = new }
-    }
-
-    private static func expiringSeconds() -> Int? {
-        let remaining = Countdown.remaining()
-        return remaining <= 5 ? max(1, Int(remaining.rounded(.up))) : nil
     }
 }
