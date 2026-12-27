@@ -20,13 +20,32 @@ struct CardColorModel {
     /// Lighter vivid tone for the orb's highlight
     static let accentHighlightColors: [Color] = pastelColors.map { vivid($0, saturation: 1.4, brightness: 1.0) }
 
-    /// Dark tone of the same hue: text shadows and the "Copied!" capsule
-    static let deepColors: [Color] = pastelColors.map { vivid($0, saturation: 2.6, brightness: 0.50) }
-    /// Fuller pastel behind the text, for contrast. Lemon stays as it is: any darker and it turns honey
-    static let fullerColors: [Color] = pastelColors.enumerated().map { index, color in
-        index == lemonIndex ? color : vivid(color, saturation: 1.45, brightness: 0.95)
-    }
-    private static let lemonIndex = 2
+    /// Tile gradient, top-left to bottom-right. Same order and hues as `pastelColors`,
+    /// saturated enough to carry white text
+    static let tileTopColors: [Color] = [
+        Color(red: 1.00, green: 0.55, blue: 0.68),
+        Color(red: 1.00, green: 0.63, blue: 0.42),
+        Color(red: 1.00, green: 0.86, blue: 0.30),
+        Color(red: 0.58, green: 0.80, blue: 0.36),
+        Color(red: 0.28, green: 0.79, blue: 0.60),
+        Color(red: 0.25, green: 0.74, blue: 0.80),
+        Color(red: 0.38, green: 0.69, blue: 1.00),
+        Color(red: 0.54, green: 0.57, blue: 1.00),
+        Color(red: 0.77, green: 0.54, blue: 0.98),
+    ]
+    static let tileBottomColors: [Color] = [
+        Color(red: 0.90, green: 0.30, blue: 0.50),
+        Color(red: 0.94, green: 0.42, blue: 0.22),
+        Color(red: 0.97, green: 0.73, blue: 0.08),  // sunny, not honey
+        Color(red: 0.36, green: 0.64, blue: 0.20),
+        Color(red: 0.10, green: 0.60, blue: 0.44),
+        Color(red: 0.08, green: 0.54, blue: 0.64),
+        Color(red: 0.16, green: 0.47, blue: 0.90),
+        Color(red: 0.35, green: 0.36, blue: 0.86),
+        Color(red: 0.57, green: 0.33, blue: 0.84),
+    ]
+    /// Dark tone of the same hue: text shadows and the "Copied!" label
+    static let deepColors: [Color] = tileBottomColors.map { vivid($0, saturation: 1.2, brightness: 0.55) }
 
     private static func vivid(_ color: Color, saturation: CGFloat, brightness: CGFloat) -> Color {
         let ns = NSColor(color).usingColorSpace(.sRGB) ?? .gray
@@ -51,8 +70,9 @@ struct CardColorModel {
         deepColors[safe(index)]
     }
 
-    static func fuller(for index: Int) -> Color {
-        fullerColors[safe(index)]
+    static func tileGradient(for index: Int) -> LinearGradient {
+        LinearGradient(colors: [tileTopColors[safe(index)], tileBottomColors[safe(index)]],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
     private static func safe(_ index: Int) -> Int {

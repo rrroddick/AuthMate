@@ -35,9 +35,9 @@ struct ContentView: View {
             } else {
                 ScrollView {
                     // Not lazy: rebuilding cards as they scrolled in was what made scrolling stutter
-                    VStack(spacing: 8) {
+                    TileGrid(spacing: 10) {
                         ForEach(filteredAccounts) { account in
-                            AccountRowView(
+                            AccountTileView(
                                 account: account,
                                 isReturnTarget: account.id == returnTarget?.id,
                                 copyTrigger: returnCopy?.id == account.id ? returnCopy?.count ?? 0 : 0
@@ -266,5 +266,30 @@ private struct EdgeFade: ViewModifier {
                         .frame(height: 26)
                 }
             }
+    }
+}
+
+/// Two equal columns. Not `LazyVGrid`, which would bring the stutter back, and not `Grid`,
+/// whose explicit rows would rebuild tiles whenever a search shifts them.
+private struct TileGrid: Layout {
+    let spacing: CGFloat
+
+    private func columnWidth(_ total: CGFloat) -> CGFloat { (total - spacing) / 2 }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = CGFloat((subviews.count + 1) / 2)
+        return CGSize(width: proposal.width ?? 320,
+                      height: max(0, rows * (AccountTileView.height + spacing) - spacing))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let width = columnWidth(bounds.width)
+        for (index, tile) in subviews.enumerated() {
+            tile.place(
+                at: CGPoint(x: bounds.minX + CGFloat(index % 2) * (width + spacing),
+                            y: bounds.minY + CGFloat(index / 2) * (AccountTileView.height + spacing)),
+                proposal: ProposedViewSize(width: width, height: AccountTileView.height)
+            )
+        }
     }
 }

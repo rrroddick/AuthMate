@@ -26,8 +26,8 @@ class AccountStore: ObservableObject {
     
     /// Gives a colour to every account that doesn't have a valid one yet, then keeps it forever
     /// (colours are persisted, so adding/removing accounts never recolours the others).
-    /// Each new colour is the least used so far, skipping the colours of the two neighbouring
-    /// cards; ties go to palette order. Returns true if anything changed.
+    /// Each new colour is the least used so far, skipping the colours of the neighbouring
+    /// tiles; ties go to palette order. Returns true if anything changed.
     @discardableResult
     private func assignMissingColors() -> Bool {
         let count = CardColorModel.pastelColors.count
@@ -40,8 +40,10 @@ class AccountStore: ObservableObject {
         var changed = false
         for i in accounts.indices where !isValid(accounts[i].colorIndex) {
             var neighbours = Set<Int>()
-            if i > 0 { neighbours.insert(accounts[i - 1].colorIndex) }
-            if i + 1 < accounts.count { neighbours.insert(accounts[i + 1].colorIndex) }
+            // Two columns: i ± 1 sits beside (or diagonally), i ± 2 above and below
+            for j in [i - 2, i - 1, i + 1, i + 2] where accounts.indices.contains(j) {
+                neighbours.insert(accounts[j].colorIndex)
+            }
 
             let candidates = (0..<count).filter { !neighbours.contains($0) }
             let pool = candidates.isEmpty ? Array(0..<count) : candidates
